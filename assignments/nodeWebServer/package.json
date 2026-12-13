@@ -11,5 +11,9 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "env-var": "^8.0.0"
   }
 }
