@@ -5,6 +5,10 @@ import dotenv from "dotenv";
 const EnvironmentVariableNames = Object.freeze({
     PORT: "PORT",
 });
+const HttpReqMethods = Object.freeze({
+    GET: "GET",
+    POST: "POST",
+});
 
 const getConfig = () => {
     const environmentVariables = dotenv.config();
@@ -12,7 +16,7 @@ const getConfig = () => {
     return environmentVariables.parsed;
 };
 
-const isPrime = (n) => {
+const isPrime = async (n) => {
     if (n <= 1) return false;
 
     for (let i = 2; i <= Math.sqrt(n); i++) {
@@ -32,6 +36,22 @@ const areAllPrime = async (arr) => {
     } catch (err) {
         return `ERROR: ${err}`;
     }
+};
+
+const firstNPrimeNumbers = async (n) => {
+    const arr = [];
+
+    let i = 2;
+
+    while (arr.length < n) {
+        const validPrime = await isPrime(i);
+
+        if (validPrime) arr.push(i);
+
+        i++;
+    }
+
+    return arr;
 };
 
 const main = async () => {
