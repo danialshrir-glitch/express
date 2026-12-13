@@ -2,12 +2,21 @@ import http from "http";
 import env from "env-var";
 import dotenv from "dotenv";
 
+const BASE_10 = 10;
 const EnvironmentVariableNames = Object.freeze({
     PORT: "PORT",
 });
 const HttpReqMethods = Object.freeze({
     GET: "GET",
     POST: "POST",
+});
+const HttpResCodes = Object.freeze({
+    NotFound: 404,
+    Accepted: 202,
+});
+const ValidParamsInUrl = Object.freeze({
+    Validate: "validate",
+    Amount: "amount",
 });
 
 const getConfig = () => {
@@ -39,6 +48,8 @@ const areAllPrime = async (arr) => {
 };
 
 const firstNPrimeNumbers = async (n) => {
+    if (n < 1 || n > 32) return [];
+
     const arr = [];
 
     let i = 2;
@@ -54,11 +65,55 @@ const firstNPrimeNumbers = async (n) => {
     return arr;
 };
 
-const main = async () => {
-    const server = http.createServer((req, res) => {
-        res.writeHead(200, { "Content-Type": "text/plain" });
+const handleRequest = async (req) => {
+    switch (req.method) {
+        case HttpReqMethods.GET:
+            try {
+                const fullUrl = `${req.headers.host}${req.url}`;
 
-        res.end("Hello World\n");
+                if (!fullUrl.includes(ValidParamsInUrl.Amount))
+                    return {
+                        code: HttpResCodes.NotFound,
+                        ans: "ERROR: An invalid operation was sent.",
+                    };
+
+                const urlSearchParams = new URL(fullUrl).searchParams;
+
+                const amount = parseInt(urlSearchParams.get(ValidParamsInUrl.Amount));
+
+                if (isNaN(amount))
+                    return {
+                        code: HttpResCodes.NotFound,
+                        ans: "ERROR: An invalid operation was sent.",
+                    };
+
+                const firstNPrimes = await firstNPrimeNumbers(amount);
+
+                return {
+                    code: HttpResCodes.Accepted,
+                    ans: `First ${amount} prime numbers: [${firstNPrimes.join(", ")}]`,
+                };
+            } catch (err) {
+                return {
+                    code: HttpResCodes.NotFound,
+                    ans: "ERROR: An invalid operation was sent.",
+                };
+            }
+        default:
+            return {
+                code: HttpResCodes.NotFound,
+                ans: "ERROR: An invalid operation was sent.",
+            };
+    }
+};
+
+const main = async () => {
+    const server = http.createServer(async (req, res) => {
+        const handledReq = await handleRequest(req);
+
+        res.writeHead(handledReq.code, { "Content-Type": "text/plain" });
+
+        res.end(handledReq.ans);
     });
 
     getConfig();
@@ -72,4 +127,4 @@ const main = async () => {
 
 main();
 
-export { isPrime, areAllPrime };
+export { isPrime, areAllPrime, firstNPrimeNumbers };
