@@ -12,6 +12,28 @@ const getConfig = () => {
     return environmentVariables.parsed;
 };
 
+const isPrime = (n) => {
+    if (n <= 1) return false;
+
+    for (let i = 2; i <= Math.sqrt(n); i++) {
+        if (n % i === 0) return false;
+    }
+
+    return true;
+};
+
+const areAllPrime = async (arr) => {
+    const promises = arr.map(isPrime);
+
+    try {
+        const areAllPrimeResults = await Promise.all(promises);
+
+        return areAllPrimeResults.every((curVal) => curVal === true);
+    } catch (err) {
+        return `ERROR: ${err}`;
+    }
+};
+
 const main = async () => {
     const server = http.createServer((req, res) => {
         res.writeHead(200, { "Content-Type": "text/plain" });
@@ -29,3 +51,5 @@ const main = async () => {
 };
 
 main();
+
+export { isPrime, areAllPrime };
