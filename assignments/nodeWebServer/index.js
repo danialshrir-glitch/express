@@ -1,6 +1,16 @@
 import http from "http";
+import env from "env-var";
+import dotenv from "dotenv";
 
-const PORT = 8001;
+const EnvironmentVariableNames = Object.freeze({
+    PORT: "PORT",
+});
+
+const getConfig = () => {
+    const environmentVariables = dotenv.config();
+
+    return environmentVariables.parsed;
+};
 
 const main = async () => {
     const server = http.createServer((req, res) => {
@@ -9,11 +19,13 @@ const main = async () => {
         res.end("Hello World\n");
     });
 
-    server.listen(PORT, () => {
-        console.log(`Server running at http://localhost:${PORT}`);
+    getConfig();
+
+    const port = env.get(EnvironmentVariableNames.PORT).asInt();
+
+    server.listen(port, () => {
+        console.log(`Server running at http://localhost:${port}`);
     });
 };
 
 main();
-
-export { isPrime };
