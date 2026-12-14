@@ -117,13 +117,13 @@ const displayDetails = (res, code, statusHeaders, msg) => {
 };
 
 const handleRequestAndResult = async (req, res) => {
-    finalRes.statusHeaders["Content-Type"] = "text/plain";
-
     const finalRes = {
         code: 0,
         statusHeaders: {},
         msg: "",
     };
+
+    finalRes.statusHeaders["Content-Type"] = "text/plain";
 
     if (!isValidRequest(req)) {
         finalRes.code = HttpResCodes.NotFound;
@@ -204,7 +204,7 @@ const handleRequestAndResult = async (req, res) => {
                     body += chunk.toString();
                 });
 
-                req.on("end", () => {
+                req.on("end", async () => {
                     if (!body) {
                         finalRes.code = HttpResCodes.NotFound;
                         finalRes.msg = "ERROR: An invalid operation was sent.";
@@ -228,8 +228,12 @@ const handleRequestAndResult = async (req, res) => {
                     }
 
                     finalRes.code = HttpResCodes.Accepted;
+                    finalRes.statusHeaders["Content-Type"] = "application/json";
+
+                    const allPrime = await areAllPrime(allNumbers);
+
                     finalRes.msg = JSON.stringify({
-                        wasReceived: body,
+                        areAllNumbersPrime: allPrime,
                     });
 
                     displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
