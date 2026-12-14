@@ -2,7 +2,14 @@ import http from "http";
 import env from "env-var";
 import dotenv from "dotenv";
 
+const PATHNAME_SEP = "/";
+const MIN_PATHNAME_PARTS = 3;
+const API_INDEX = 0;
+const NUMBERS_INDEX = 1;
+const PRIME_INDEX = 2;
 const BASE_10 = 10;
+const MIN_PRIMES_AMOUNT = 1;
+const MAX_PRIMES_AMOUNT = 32;
 const EnvironmentVariableNames = Object.freeze({
     PORT: "PORT",
 });
@@ -13,8 +20,14 @@ const HttpReqMethods = Object.freeze({
 const HttpResCodes = Object.freeze({
     NotFound: 404,
     Accepted: 202,
+    BadGateway: 502,
 });
-const ValidParamsInUrl = Object.freeze({
+const NecessaryValuesInUrl = Object.freeze({
+    Api: "api",
+    Numbers: "numbers",
+    Prime: "prime",
+});
+const ValidOptionsInUrl = Object.freeze({
     Validate: "validate",
     Amount: "amount",
 });
@@ -48,7 +61,7 @@ const areAllPrime = async (arr) => {
 };
 
 const firstNPrimeNumbers = async (n) => {
-    if (n < 1 || n > 32) return [];
+    if (n < MIN_PRIMES_AMOUNT || n > MAX_PRIMES_AMOUNT) return [];
 
     const arr = [];
 
@@ -65,13 +78,41 @@ const firstNPrimeNumbers = async (n) => {
     return arr;
 };
 
+const isValidRequest = (req) => {
+    const pathNameParts = req.url.split(PATHNAME_SEP);
+
+    pathNameParts.shift();
+
+    if (pathNameParts.length < MIN_PATHNAME_PARTS)
+        return {
+            code: HttpResCodes.NotFound,
+            ans: "ERROR: An invalid operation was sent.",
+        };
+
+    const apiPart = pathNameParts[API_INDEX];
+    const numbersPart = pathNameParts[NUMBERS_INDEX];
+    const primePart = pathNameParts[PRIME_INDEX];
+
+    return (
+        apiPart !== NecessaryValuesInUrl.Api ||
+        numbersPart !== NecessaryValuesInUrl.Numbers ||
+        !primePart.startsWith(NecessaryValuesInUrl.Prime)
+    );
+};
+
 const handleRequest = async (req) => {
+    if (!isValidRequest(req))
+        return {
+            code: HttpResCodes.NotFound,
+            ans: "ERROR: An invalid operation was sent.",
+        };
+
     switch (req.method) {
         case HttpReqMethods.GET:
             try {
                 const fullUrl = `${req.headers.host}${req.url}`;
 
-                if (!fullUrl.includes(ValidParamsInUrl.Amount))
+                if (!fullUrl.includes(ValidOptionsInUrl.Amount))
                     return {
                         code: HttpResCodes.NotFound,
                         ans: "ERROR: An invalid operation was sent.",
@@ -79,7 +120,7 @@ const handleRequest = async (req) => {
 
                 const urlSearchParams = new URL(fullUrl).searchParams;
 
-                const amount = parseInt(urlSearchParams.get(ValidParamsInUrl.Amount));
+                const amount = parseInt(urlSearchParams.get(ValidOptionsInUrl.Amount), BASE_10);
 
                 if (isNaN(amount))
                     return {
@@ -88,6 +129,13 @@ const handleRequest = async (req) => {
                     };
 
                 const firstNPrimes = await firstNPrimeNumbers(amount);
+
+                if (firstNPrimes === undefined || firstNPrimes.length === 0) {
+                    return {
+                        code: HttpResCodes.BadGateway,
+                        ans: "ERROR: Amount should be between 1 included to 32 included.",
+                    };
+                }
 
                 return {
                     code: HttpResCodes.Accepted,
