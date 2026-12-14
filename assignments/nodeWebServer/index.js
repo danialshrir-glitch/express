@@ -3,10 +3,12 @@ import env from "env-var";
 import dotenv from "dotenv";
 
 const PATHNAME_SEP = "/";
-const MIN_PATHNAME_PARTS = 3;
+const MIN_PATHNAME_PARTS_LEN = 3;
 const API_INDEX = 0;
 const NUMBERS_INDEX = 1;
 const PRIME_INDEX = 2;
+const EXACT_POST_PARTS_LEN = 4;
+const VALIDATE_INDEX = 3;
 const BASE_10 = 10;
 const MIN_PRIMES_AMOUNT = 1;
 const MAX_PRIMES_AMOUNT = 32;
@@ -28,8 +30,8 @@ const NecessaryValuesInUrl = Object.freeze({
     Prime: "prime",
 });
 const ValidOptionsInUrl = Object.freeze({
-    Validate: "validate",
     Amount: "amount",
+    Validate: "validate",
 });
 
 const getConfig = () => {
@@ -83,11 +85,7 @@ const isValidRequest = (req) => {
 
     pathNameParts.shift();
 
-    if (pathNameParts.length < MIN_PATHNAME_PARTS)
-        return {
-            code: HttpResCodes.NotFound,
-            ans: "ERROR: An invalid operation was sent.",
-        };
+    if (pathNameParts.length < MIN_PATHNAME_PARTS_LEN) return false;
 
     const apiPart = pathNameParts[API_INDEX];
     const numbersPart = pathNameParts[NUMBERS_INDEX];
@@ -100,6 +98,18 @@ const isValidRequest = (req) => {
     );
 };
 
+const validatePostRequest = (req) => {
+    const pathNameParts = req.url.split(PATHNAME_SEP);
+
+    pathNameParts.shift();
+
+    if (pathNameParts.length !== EXACT_POST_PARTS_LEN) return false;
+
+    const validatePart = pathNameParts[VALIDATE_INDEX];
+
+    return validatePart === ValidOptionsInUrl.Validate;
+};
+
 const displayDetails = (res, code, statusHeaders, msg) => {
     res.writeHead(code, statusHeaders);
 
@@ -107,6 +117,8 @@ const displayDetails = (res, code, statusHeaders, msg) => {
 };
 
 const handleRequestAndResult = async (req, res) => {
+    finalRes.statusHeaders["Content-Type"] = "text/plain";
+
     const finalRes = {
         code: 0,
         statusHeaders: {},
@@ -125,8 +137,6 @@ const handleRequestAndResult = async (req, res) => {
 
     switch (req.method) {
         case HttpReqMethods.GET:
-            finalRes.statusHeaders["Content-Type"] = "text/plain";
-
             try {
                 const fullUrl = `${req.headers.host}${req.url}`;
 
@@ -177,8 +187,69 @@ const handleRequestAndResult = async (req, res) => {
 
                 return;
             }
+        case HttpReqMethods.POST:
+            if (!validatePostRequest(req)) {
+                finalRes.code = HttpResCodes.NotFound;
+                finalRes.msg = "ERROR: An invalid operation was sent.";
+
+                displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
+
+                return;
+            }
+
+            try {
+                let body = "";
+
+                req.on("data", (chunk) => {
+                    body += chunk.toString();
+                });
+
+                req.on("end", () => {
+                    if (!body) {
+                        finalRes.code = HttpResCodes.NotFound;
+                        finalRes.msg = "ERROR: An invalid operation was sent.";
+
+                        displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
+
+                        return;
+                    }
+
+                    const bodyItems = JSON.parse(body);
+
+                    const allNumbers = bodyItems.numbers;
+
+                    if (allNumbers === undefined || allNumbers.length === 0) {
+                        finalRes.code = HttpResCodes.BadGateway;
+                        finalRes.msg = "ERROR: No numbers were supplied.";
+
+                        displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
+
+                        return;
+                    }
+
+                    finalRes.code = HttpResCodes.Accepted;
+                    finalRes.msg = JSON.stringify({
+                        wasReceived: body,
+                    });
+
+                    displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
+
+                    return;
+                });
+            } catch (err) {
+                finalRes.code = HttpResCodes.NotFound;
+                finalRes.statusHeaders["Content-Type"] = "text/plain";
+                finalRes.msg = "ERROR: An invalid operation was sent.";
+
+                displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
+
+                return;
+            }
+
+            return;
         default:
             finalRes.code = HttpResCodes.NotFound;
+            finalRes.statusHeaders["Content-Type"] = "text/plain";
             finalRes.msg = "ERROR: An invalid operation was sent.";
 
             displayDetails(res, finalRes.code, finalRes.statusHeaders, finalRes.msg);
@@ -187,7 +258,7 @@ const handleRequestAndResult = async (req, res) => {
     }
 };
 
-const main = async () => {
+export const main = async () => {
     const server = http.createServer(async (req, res) => {
         await handleRequestAndResult(req, res);
     });
@@ -203,4 +274,4 @@ const main = async () => {
 
 main();
 
-export { isPrime, areAllPrime, firstNPrimeNumbers };
+export { isPrime, areAllPrime, firstNPrimeNumbers, isValidRequest, displayDetails, handleRequestAndResult };
