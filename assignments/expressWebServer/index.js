@@ -1,5 +1,4 @@
 import express from "express";
-import http from "http";
 import env from "env-var";
 import dotenv from "dotenv";
 
@@ -8,19 +7,18 @@ const MAX_PRIMES_AMOUNT = 32;
 const EnvironmentVariableNames = Object.freeze({
     PORT: "PORT",
 });
-const HttpReqMethods = Object.freeze({
-    GET: "GET",
-    POST: "POST",
-});
 const HttpResCodes = Object.freeze({
-    NotFound: 404,
     Accepted: 202,
+    BadRequest: 400,
+    NotFound: 404,
+    InternalServerError: 500,
     BadGateway: 502,
 });
 const ValidUrlAddresses = Object.freeze({
     PostValidate: "/api/numbers/prime/validate",
     GetAmount: "/api/numbers/prime/:amount",
     GetDisplay: "/api/numbers/prime/display",
+    General: "/{*splat}",
 });
 
 const getConfig = () => {
@@ -69,21 +67,57 @@ const firstNPrimeNumbers = async (n) => {
     return arr;
 };
 
-const displayDetails = (res, code, msg) => {
-    res.status(code).send(msg);
-};
-
 const handleApp = async (app) => {
     const finalRes = {
         code: 0,
         msg: "",
     };
 
-    app.all("/{*splat}", (req, res) => {
+    app.use(express.json());
+
+    app.use(ValidUrlAddresses.PostValidate, async (req, res, next) => {
+        const reqBody = await req.body;
+
+        if (reqBody === undefined) return res.status(HttpResCodes.BadRequest).send("400! No object was sent.");
+
+        const numbers = reqBody.numbers;
+
+        if (numbers === undefined || numbers.length === 0)
+            return res.status(HttpResCodes.BadRequest).send("400! No numbers are available.");
+
+        next();
+    });
+
+    app.post(ValidUrlAddresses.PostValidate, async (req, res) => {
+        const reqBody = await req.body;
+
+        const numbers = reqBody.numbers;
+
+        const areAllNumbersPrime = await areAllPrime(numbers);
+
+        finalRes.code = HttpResCodes.Accepted;
+        finalRes.msg = {
+            areAllPrime: areAllNumbersPrime,
+        };
+
+        res.set("Content-Type", "aplication/json");
+        res.status(finalRes.code).json(finalRes.msg);
+    });
+
+    app.all(ValidUrlAddresses.General, async (req, res) => {
         finalRes.code = HttpResCodes.NotFound;
         finalRes.msg = "404! Page not found";
 
-        displayDetails(res, finalRes.code, finalRes.msg);
+        res.status(finalRes.code).send(finalRes.msg);
+    });
+
+    app.use((err, req, res, next) => {
+        console.error(err.stack);
+
+        finalRes.code = HttpResCodes.InternalServerError;
+        finalRes.msg = "Internal server error, couldn't continue processing information";
+
+        res.status(finalRes.code).send(finalRes.msg);
     });
 };
 
@@ -103,4 +137,4 @@ export const main = async () => {
 
 main();
 
-export { isPrime, areAllPrime, firstNPrimeNumbers, displayDetails, handleApp };
+export { isPrime, areAllPrime, firstNPrimeNumbers, handleApp };
