@@ -1,12 +1,6 @@
-import { fileURLToPath } from "url";
-import { dirname } from "path";
 import express from "express";
-import fs from "fs";
 import env from "env-var";
 import dotenv from "dotenv";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const MIN_PRIMES_AMOUNT = 1;
 const MAX_PRIMES_AMOUNT = 32;
@@ -73,11 +67,6 @@ const firstNPrimeNumbers = async (n) => {
 };
 
 const handleApp = async (app) => {
-    const finalRes = {
-        code: 0,
-        msg: "",
-    };
-
     app.use(express.json());
 
     app.use(ValidUrlAddresses.PostValidate, async (req, res, next) => {
@@ -100,13 +89,10 @@ const handleApp = async (app) => {
 
         const areAllNumbersPrime = await areAllPrime(numbers);
 
-        finalRes.code = HttpResCodes.Accepted;
-        finalRes.msg = {
-            areAllPrime: areAllNumbersPrime,
-        };
-
         res.set("Content-Type", "aplication/json");
-        res.status(finalRes.code).json(finalRes.msg);
+        res.status(HttpResCodes.Accepted).json({
+            areAllPrime: areAllNumbersPrime,
+        });
     });
 
     app.get(ValidUrlAddresses.GetDisplay, async (req, res) => {
@@ -144,19 +130,13 @@ const handleApp = async (app) => {
     });
 
     app.all(ValidUrlAddresses.General, async (req, res) => {
-        finalRes.code = HttpResCodes.NotFound;
-        finalRes.msg = "404! Page not found";
-
-        res.status(finalRes.code).send(finalRes.msg);
+        res.status(HttpResCodes.NotFound).send("404! Page not found");
     });
 
     app.use((err, req, res, next) => {
         console.error(err.stack);
 
-        finalRes.code = HttpResCodes.InternalServerError;
-        finalRes.msg = "Internal server error, couldn't continue processing information";
-
-        res.status(finalRes.code).send(finalRes.msg);
+        res.status(HttpResCodes.InternalServerError).send("Internal server error, couldn't continue processing information");
     });
 };
 
