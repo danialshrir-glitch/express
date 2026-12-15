@@ -1,9 +1,16 @@
+import { fileURLToPath } from "url";
+import { dirname } from "path";
 import express from "express";
+import fs from "fs";
 import env from "env-var";
 import dotenv from "dotenv";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 const MIN_PRIMES_AMOUNT = 1;
 const MAX_PRIMES_AMOUNT = 32;
+const TEN = 10;
 const EnvironmentVariableNames = Object.freeze({
     PORT: "PORT",
 });
@@ -102,7 +109,20 @@ const handleApp = async (app) => {
         res.status(finalRes.code).json(finalRes.msg);
     });
 
-    app.use(ValidUrlAddresses.GetAmount, async (req, res, next) => {
+    app.get(ValidUrlAddresses.GetDisplay, async (req, res) => {
+        let body = "<h1>First 10 prime numbers:</h1>";
+
+        const first10PrimeNumbers = await firstNPrimeNumbers(TEN);
+
+        first10PrimeNumbers.forEach((num) => {
+            body += `<div>${num}</div>`;
+        });
+
+        res.set("Content-Type", "text/html");
+        res.status(HttpResCodes.Accepted).send(body);
+    });
+
+    app.all(ValidUrlAddresses.GetAmount, async (req, res, next) => {
         const amount = await req.query.amount;
 
         if (amount === undefined) return res.status(HttpResCodes.BadRequest).send("400! No amount was sent");
