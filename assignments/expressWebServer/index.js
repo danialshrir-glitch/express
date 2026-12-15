@@ -16,7 +16,7 @@ const HttpResCodes = Object.freeze({
 });
 const ValidUrlAddresses = Object.freeze({
     PostValidate: "/api/numbers/prime/validate",
-    GetAmount: "/api/numbers/prime/:amount",
+    GetAmount: "/api/numbers/prime",
     GetDisplay: "/api/numbers/prime/display",
     General: "/{*splat}",
 });
@@ -50,8 +50,6 @@ const areAllPrime = async (arr) => {
 };
 
 const firstNPrimeNumbers = async (n) => {
-    if (n < MIN_PRIMES_AMOUNT || n > MAX_PRIMES_AMOUNT) return [];
-
     const arr = [];
 
     let i = 2;
@@ -102,6 +100,27 @@ const handleApp = async (app) => {
 
         res.set("Content-Type", "aplication/json");
         res.status(finalRes.code).json(finalRes.msg);
+    });
+
+    app.use(ValidUrlAddresses.GetAmount, async (req, res, next) => {
+        const amount = await req.query.amount;
+
+        if (amount === undefined) return res.status(HttpResCodes.BadRequest).send("400! No amount was sent");
+
+        if (amount < MIN_PRIMES_AMOUNT || amount > MAX_PRIMES_AMOUNT)
+            return res
+                .status(HttpResCodes.BadRequest)
+                .send("400! Amount is not valid. A valid amount is between 1 included to 32 included");
+
+        next();
+    });
+
+    app.get(ValidUrlAddresses.GetAmount, async (req, res) => {
+        const amount = await req.query.amount;
+
+        const firstAmountPrimes = await firstNPrimeNumbers(amount);
+
+        res.status(HttpResCodes.Accepted).send(`First ${amount} prime numbers: [${firstAmountPrimes.join(", ")}]`);
     });
 
     app.all(ValidUrlAddresses.General, async (req, res) => {
