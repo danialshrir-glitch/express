@@ -1,3 +1,4 @@
+import compression from "compression";
 import express from "express";
 import env from "env-var";
 import dotenv from "dotenv";
@@ -67,6 +68,7 @@ const firstNPrimeNumbers = async (n) => {
 };
 
 const handleApp = async (app) => {
+    app.use(compression());
     app.use(express.json());
 
     app.use(ValidUrlAddresses.PostValidate, async (req, res, next) => {
